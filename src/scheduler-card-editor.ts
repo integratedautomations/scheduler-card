@@ -96,34 +96,37 @@ export class SchedulerCardEditor extends LitElement {
 
         <div class="two-columns" style="margin: 10px 0px 15px 0px">
         <div class="column">
-          <ha-formfield label="${localize('ui.panel.card_editor.fields.discover_existing.heading', this.hass)}">
+          <div class="option">
             <ha-switch
               ?checked=${this._config.discover_existing !== false}
               @change=${(ev: Event) => {
         this._updateConfig({ discover_existing: (ev.target as HTMLInputElement).checked });
       }}
             ></ha-switch>
-          </ha-formfield>
+            <span @click=${this._toggleOption}>${localize('ui.panel.card_editor.fields.discover_existing.heading', this.hass)}</span>
+          </div>
         </div>
         <div class="column">
-          <ha-formfield label="${localize('ui.panel.card_editor.fields.show_header_toggle.heading', this.hass)}">
+          <div class="option">
             <ha-switch
               ?checked=${this._config.show_header_toggle}
               @change=${(ev: Event) => {
         this._updateConfig({ show_header_toggle: (ev.target as HTMLInputElement).checked });
       }}
             ></ha-switch>
-          </ha-formfield>
+            <span @click=${this._toggleOption}>${localize('ui.panel.card_editor.fields.show_header_toggle.heading', this.hass)}</span>
+          </div>
         </div>
         <div class="column">
-          <ha-formfield label="${localize('ui.panel.card_editor.fields.show_toggle_switches.heading', this.hass)}">
+          <div class="option">
             <ha-switch
               ?checked=${this._config.show_toggle_switches !== false}
               @change=${(ev: Event) => {
         this._updateConfig({ show_toggle_switches: (ev.target as HTMLInputElement).checked });
       }}
             ></ha-switch>
-          </ha-formfield>
+            <span @click=${this._toggleOption}>${localize('ui.panel.card_editor.fields.show_toggle_switches.heading', this.hass)}</span>
+          </div>
         </div>
         </div>
 
@@ -232,52 +235,57 @@ export class SchedulerCardEditor extends LitElement {
 
         <div class="two-columns">
         <div class="column">
-          <ha-formfield label="${localize('ui.panel.card_editor.fields.display_format_secondary.options.relative_time', this.hass)}">
+          <div class="option">
             <ha-checkbox
               value="relative-time"
               @change=${this._setDisplayOptionsSecondary}
               ?checked=${[this._config.display_options?.secondary_info || DEFAULT_SECONDARY_INFO_DISPLAY].flat().includes('relative-time')}
             >
             </ha-checkbox>
-          </ha-formfield>
+            <span @click=${this._toggleOption}>${localize('ui.panel.card_editor.fields.display_format_secondary.options.relative_time', this.hass)}</span>
+          </div>
 
-          <ha-formfield label="${localize('ui.panel.card_editor.fields.display_format_secondary.options.time', this.hass)}">
+          <div class="option">
             <ha-checkbox
               value="time"
               @change=${this._setDisplayOptionsSecondary}
               ?checked=${[this._config.display_options?.secondary_info || DEFAULT_SECONDARY_INFO_DISPLAY].flat().includes('time')}
             >
             </ha-checkbox>
-          </ha-formfield>
+            <span @click=${this._toggleOption}>${localize('ui.panel.card_editor.fields.display_format_secondary.options.time', this.hass)}</span>
+          </div>
 
         </div>
         <div class="column">
-          <ha-formfield label="${localize('ui.panel.card_editor.fields.display_format_secondary.options.days', this.hass)}">
+          <div class="option">
             <ha-checkbox
               value="days"
               @change=${this._setDisplayOptionsSecondary}
               ?checked=${[this._config.display_options?.secondary_info || DEFAULT_SECONDARY_INFO_DISPLAY].flat().includes('days')}
             >
             </ha-checkbox>
-          </ha-formfield>
+            <span @click=${this._toggleOption}>${localize('ui.panel.card_editor.fields.display_format_secondary.options.days', this.hass)}</span>
+          </div>
 
-          <ha-formfield label="${localize('ui.panel.card_editor.fields.display_format_secondary.options.additional_tasks', this.hass)}">
+          <div class="option">
             <ha-checkbox
               value="additional-tasks"
               @change=${this._setDisplayOptionsSecondary}
               ?checked=${[this._config.display_options?.secondary_info || DEFAULT_SECONDARY_INFO_DISPLAY].flat().includes('additional-tasks')}
             >
             </ha-checkbox>
-          </ha-formfield>
+            <span @click=${this._toggleOption}>${localize('ui.panel.card_editor.fields.display_format_secondary.options.additional_tasks', this.hass)}</span>
+          </div>
 
-          <ha-formfield label="${localize('ui.panel.card_editor.fields.display_format_secondary.options.conditions', this.hass)}">
+          <div class="option">
             <ha-checkbox
               value="conditions"
               @change=${this._setDisplayOptionsSecondary}
               ?checked=${[this._config.display_options?.secondary_info || DEFAULT_SECONDARY_INFO_DISPLAY].flat().includes('conditions')}
             >
             </ha-checkbox>
-          </ha-formfield>
+            <span @click=${this._toggleOption}>${localize('ui.panel.card_editor.fields.display_format_secondary.options.conditions', this.hass)}</span>
+          </div>
         </div>
 
         </div>
@@ -434,6 +442,11 @@ export class SchedulerCardEditor extends LitElement {
   }
 
 
+  /** clicking the text works like clicking its switch or checkbox */
+  private _toggleOption(ev: Event) {
+    ((ev.currentTarget as HTMLElement).previousElementSibling as HTMLElement).click();
+  }
+
   static styles = css`
     div.entities-list {
       max-height: 500px;
@@ -477,6 +490,21 @@ export class SchedulerCardEditor extends LitElement {
     div.two-columns .column > * {
       display: flex; 
       flex-direction: column; 
+    }
+    div.two-columns .column > div.option {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      padding-right: 8px;
+      font-size: 0.875rem;
+    }
+    div.option ha-switch,
+    div.option ha-checkbox {
+      flex: none;
+    }
+    div.option span {
+      cursor: pointer;
+      user-select: none;
     }
     scheduler-combo-selector {
       min-width: 240px;
