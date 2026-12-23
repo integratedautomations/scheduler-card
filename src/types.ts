@@ -55,6 +55,9 @@ export interface Schedule {
   timestamps: string[];
   /** the trigger left out by scheduler.skip_next */
   skipped_trigger?: string | null;
+  /** a skip is waiting for a start whose conditions are met; absent with an
+   * older component */
+  skip_when_conditions_met?: boolean;
   start_date?: string;
   end_date?: string;
   repeat_type: TRepeatType;

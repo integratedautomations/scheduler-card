@@ -96,6 +96,11 @@ export class SchedulerItemRow extends LitElement {
       if (hasRemovedEntity) icon = 'mdi:help';
 
       const skipped = pendingSkip(this.schedule);
+      const skipText = this.schedule.skip_when_conditions_met
+        ? localize('ui.panel.actions.skipping_when_met', this.hass)
+        : skipped
+          ? localize('ui.panel.actions.skipping', this.hass, '{time}', formatDayTime(skipped, this.hass))
+          : '';
 
       return html`
       <ha-icon
@@ -115,10 +120,10 @@ export class SchedulerItemRow extends LitElement {
         <div class="secondary">
         ${this.renderDisplayItem(this.config.display_options?.secondary_info || DEFAULT_SECONDARY_INFO_DISPLAY)}
         </div>
-        ${skipped
+        ${skipText
           ? html`<div class="skip-pending">
               <ha-icon icon="mdi:skip-next"></ha-icon>
-              ${localize('ui.panel.actions.skipping', this.hass, '{time}', formatDayTime(skipped, this.hass))}
+              <span>${skipText}</span>
             </div>`
           : ''}
         ${entityMode ? this.renderEntityMatch(affected) : ''}
@@ -297,6 +302,8 @@ export class SchedulerItemRow extends LitElement {
         gap: 4px;
         font-size: 0.875rem;
         color: var(--secondary-text-color);
+        /* unlike the other lines, wraps in a narrow row */
+        white-space: normal;
       }
       .skip-pending ha-icon {
         flex: none;

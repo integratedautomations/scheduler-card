@@ -57,7 +57,7 @@ export class SchedulerActionsMenu extends LitElement {
         ${items.map(item => html`
           <ha-dropdown-item value="${item.action}">
             <ha-icon slot="icon" icon="${item.icon}"></ha-icon>
-            ${localize(`ui.panel.actions.${labels[item.action]}`, this.hass, '{time}', item.time ? formatDayTime(item.time, this.hass) : '')}
+            ${localize(`ui.panel.actions.${labels[item.action]}${item.whenMet ? '_when_met' : ''}`, this.hass, '{time}', item.time ? formatDayTime(item.time, this.hass) : '')}
           </ha-dropdown-item>
         `)}
       </ha-dropdown>

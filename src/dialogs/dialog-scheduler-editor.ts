@@ -20,6 +20,7 @@ import { convertSchemeToSingle } from "../data/schedule/convert_scheme_to_single
 import { isDefined } from "../lib/is_defined";
 import { copySchedule, describeSchedule } from "../data/schedule/copy_schedule";
 import { notify, performScheduleAction } from "../data/store/schedule_actions";
+import { withoutLiveData } from "../data/schedule/without_live_data";
 
 import './scheduler-main-panel';
 import './scheduler-options-panel';
@@ -197,9 +198,9 @@ export class DialogSchedulerEditor extends LitElement {
     const item = await fetchScheduleItem(this.hass, schedule_id).catch(() => null);
     if (!item || this._params?.editItem !== schedule_id) return;
     this._saved = item;
-    // keep the timing data current, or saving would see it as a change
-    const { timestamps, next_entries, skipped_trigger } = item;
-    this.schedule = { ...this.schedule, timestamps, next_entries, skipped_trigger };
+    // keep the timing data on screen current
+    const { timestamps, next_entries, skipped_trigger, skip_when_conditions_met } = item;
+    this.schedule = { ...this.schedule, timestamps, next_entries, skipped_trigger, skip_when_conditions_met };
   }
 
   private async _handleScheduleAction(ev: CustomEvent) {
@@ -255,7 +256,7 @@ export class DialogSchedulerEditor extends LitElement {
     else if (this.schedule.schedule_id) {
       const oldSchedule = parseTimeBar(await fetchScheduleItem(this.hass, this.schedule.schedule_id!), this.hass);
       //do not save if there are no changes made
-      if (deepCompare(this.schedule, oldSchedule)) {
+      if (deepCompare(withoutLiveData(this.schedule), withoutLiveData(oldSchedule))) {
         this.closeDialog();
         return;
       }

@@ -5,7 +5,8 @@ import { hassLocalize } from "../../localize/hassLocalize";
 import { GenericDialogParams } from "../../dialogs/generic-dialog";
 import { Schedule } from "../../types";
 import { formatDayTime } from "../format/format_day_time";
-import { nextTrigger, ScheduleAction } from "../schedule/menu_items";
+import { nextTrigger, pendingSkip, ScheduleAction } from "../schedule/menu_items";
+import { fetchScheduleItem } from "./fetch_item";
 
 /** the part of a scheduler.get result that running a schedule needs */
 export interface ScheduleDetails {
@@ -84,9 +85,13 @@ export const performScheduleAction = async (
       if (await runNow(el, hass, entity_id)) notify(el, localize('ui.panel.actions.ran', hass));
     }
     else if (action == 'skip') {
-      const skipped = nextTrigger(schedule);
+      const next = nextTrigger(schedule);
       await callScheduler(hass, 'skip_next', { entity_id });
-      if (skipped) notify(el, localize('ui.panel.actions.skipping', hass, '{time}', formatDayTime(skipped, hass)));
+      // the component decides what kind of skip it is
+      const item = await fetchScheduleItem(hass, schedule.schedule_id!).catch(() => undefined);
+      const skipped = (item && pendingSkip(item)) || next;
+      if (item?.skip_when_conditions_met) notify(el, localize('ui.panel.actions.skipping_when_met', hass));
+      else if (skipped) notify(el, localize('ui.panel.actions.skipping', hass, '{time}', formatDayTime(skipped, hass)));
     }
     else {
       await callScheduler(hass, 'cancel_skip', { entity_id });

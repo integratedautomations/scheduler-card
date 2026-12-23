@@ -232,8 +232,8 @@ Hold a schedule in the card (or right-click it on a computer) to open its menu. 
 | Menu item | What it does |
 | --- | --- |
 | Run now | Performs the actions of the active timeslot, or of the next one if none is active. If the conditions are not met, you are asked whether to run it anyway. It does not change the next run, and also works for a schedule that is switched off. |
-| Skip next | Leaves out the next trigger only; the menu shows its day and time. The schedule shows "Skipping ..." until that moment has passed. Skipping a timeslot leaves devices as they are, it does not turn them off. A schedule that runs once moves to the next matching day. |
-| Undo skip | Replaces "Skip next" while a skip is pending. |
+| Skip next | Leaves out the next trigger only; the menu shows its day and time. The schedule shows "Skipping ..." until that moment has passed. If the next timeslot has conditions, the item reads "Skip next time conditions are met": the skip stays pending until a start whose conditions are met, and leaves out that one. For example, for a schedule that runs every day with the condition that it is Shabbos, "Skip next" on Tuesday skips the run on Shabbos. Skipping a timeslot leaves devices as they are, it does not turn them off. A schedule that runs once moves to the next matching day. |
+| Undo skip | Replaces "Skip next" while a skip is pending, including one that is waiting for conditions. |
 | Copy | Opens the editor with a copy of the schedule, named "... (copy)". Nothing is created until you save. In the editor it copies what is on screen, unsaved changes included. |
 
 "Run now" and "Skip next" need a version of [scheduler-component](https://github.com/nielsfaber/scheduler-component) that supports them, and are hidden otherwise. "Skip next" is also hidden for a schedule that is switched off or completed.

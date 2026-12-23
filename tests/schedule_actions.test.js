@@ -236,3 +236,59 @@ test('reset drops a pending hold', t => {
   t.mock.timers.tick(HOLD_DELAY);
   assert.equal(s.opened, 0);
 });
+
+const { withoutLiveData } = load('data/schedule/without_live_data.ts');
+const { exportSchedule } = load('data/store/save_schedule.ts');
+
+// next trigger still ahead, nothing skipped by date
+const current = extra => schedule({ skipped_trigger: null, skip_when_conditions_met: false, ...extra });
+const unconditional = [{ weekdays: ['daily'], slots: [{ ...slot('12:00:00', 'light.turn_on'), conditions: { type: 'or', items: [] } }] }];
+const skipItem = item => computeMenuItems(item, 'on', services, now).find(e => e.action == 'skip' || e.action == 'undo');
+
+test('an older component keeps the dated skip, conditions or not', () => {
+  const item = skipItem(schedule({ skipped_trigger: null }));
+  assert.equal(item.action, 'skip');
+  assert.equal(item.whenMet, undefined);
+  assert.ok(item.time);
+});
+
+test('the next timeslot having conditions makes it a conditional skip', () => {
+  assert.equal(skipItem(current()).whenMet, true);
+  assert.equal(skipItem(current({ entries: unconditional })).whenMet, undefined);
+});
+
+test('conditions are read off the next stored timeslot, past the editor padding', () => {
+  const [plain] = unconditional[0].slots;
+  const slots = [slot('00:00:00'), plain, slot('13:00:00', 'light.turn_off'), slot('14:00:00')];
+  const entries = [{ weekdays: ['daily'], slots }];
+  assert.equal(skipItem(current({ entries })).whenMet, undefined);
+  assert.equal(skipItem(current({ entries, next_entries: [1], timestamps: ['', '2027-01-03T13:00:00+00:00'] })).whenMet, true);
+});
+
+test('a waiting skip can be undone, also without a next trigger', () => {
+  for (const timestamps of [['2027-01-03T12:00:00+00:00'], []]) {
+    const item = skipItem(current({ skip_when_conditions_met: true, timestamps }));
+    assert.deepEqual([item.action, item.whenMet, item.time], ['undo', true, undefined]);
+  }
+});
+
+test('the toast after a skip follows what the component did', async () => {
+  for (const [item, expected] of [
+    [{ skip_when_conditions_met: true }, /^Skipping the next time conditions are met$/],
+    [{ skip_when_conditions_met: false }, /^Skipping \S+ \d\d:\d\d$/],
+  ]) {
+    const backend = fakeBackend(details(true));
+    backend.hass.callWS = async msg => msg.type == 'scheduler/item'
+      ? { ...item, weekdays: ['daily'], timeslots: [], next_entries: [], timestamps: [] }
+      : {};
+    await performScheduleAction(backend.el, backend.hass, schedule({ timestamps: ['2999-01-01T12:00:00'] }), 'skip');
+    assert.match(backend.events[0].detail.message, expected);
+  }
+});
+
+test('the skip state is neither saved, copied nor an edit', () => {
+  const item = current({ skip_when_conditions_met: true });
+  for (const output of [exportSchedule(item), copySchedule(item, '')])
+    assert.equal('skip_when_conditions_met' in output, false);
+  assert.deepEqual(withoutLiveData(item), withoutLiveData(schedule({ timestamps: [], next_entries: [] })));
+});
