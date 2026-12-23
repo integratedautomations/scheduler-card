@@ -184,6 +184,7 @@ A time scheme is a more advanced type of schedule, which allows multiple actions
 #### Timeslots
 A timeslot defines a time range during which you want an entity to be in a certain state.
 Every timeslot has a start time and end time, together with an action.
+Each timeslot has its own devices: changing them in one timeslot leaves the others as they are. A newly added action starts out with the devices of the nearest timeslot that has suitable ones.
 
 An action defined for a timeslot will *normally* be executed when the time reaches the starting time of the slot. 
 So in this sense the behaviour is not different compared to a a normal schedule.

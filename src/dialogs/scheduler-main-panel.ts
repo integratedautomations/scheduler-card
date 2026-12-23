@@ -17,7 +17,7 @@ import { HomeAssistant } from "../lib/types";
 import { localize } from "../localize/localize";
 import { insertTimeslot } from "../data/schedule/insert_timeslot";
 import { removeTimeslot } from "../data/schedule/remove_timeslot";
-import { updateSharedTarget } from "../data/schedule/update_shared_target";
+import { suggestTarget } from "../data/schedule/suggest_target";
 import { formatFieldDisplay } from "../data/format/format_field_display";
 import { formatActionDisplay } from "../data/format/format_action_display";
 import { computeActionIcon } from "../data/format/compute_action_icon";
@@ -28,7 +28,7 @@ import { hassLocalize } from "../localize/hassLocalize";
 import { isDefined } from "../lib/is_defined";
 import { moveTimeslot } from "../data/schedule/move_timeslot";
 import { computeEntityDisplay } from "../data/format/compute_entity_display";
-import { actionTargetEntities, buildTargetFilter, describeTarget, isEmptyTarget, normalizeTarget, targetEntities, targetIsDynamic } from "../data/actions/target";
+import { actionTargetEntities, buildTargetFilter, describeTarget, normalizeTarget, targetEntities, targetIsDynamic } from "../data/actions/target";
 import { DEFAULT_TIME_STEP } from "../const";
 import { HassEntity } from "home-assistant-js-websocket";
 
@@ -300,7 +300,7 @@ export class SchedulerMainPanel extends LitElement {
     const config = actionConfig(action, this.config.customize);
     const domain = config.target?.domain || computeDomain(action.service);
 
-    const hasFixedEntity = isDefined(config?.target?.entity_id) || this.schedule.entries[this.selectedEntry!].slots.some(e => idx < e.actions.length && isDefined(actionConfig(e.actions[idx], this.config.customize)?.target?.entity_id));
+    const hasFixedEntity = isDefined(config?.target?.entity_id);
 
     if (config === undefined) return html``;
 
@@ -447,9 +447,8 @@ export class SchedulerMainPanel extends LitElement {
     // dynamic targets only ever resolve to entities this card may control
     const filter = targetIsDynamic(target) ? buildTargetFilter(this.config) : undefined;
 
-    this._updateEntry({
-      slots: updateSharedTarget(this.schedule.entries[this.selectedEntry!].slots, this.selectedSlot!, idx, target, filter)
-    });
+    const action = this.schedule.entries[this.selectedEntry!].slots[this.selectedSlot!].actions[idx];
+    this._updateAction(idx, { ...action, target: target || {}, target_filter: filter });
   }
 
   _handleUpdate(ev: CustomEvent, entry: number) {
@@ -571,23 +570,8 @@ export class SchedulerMainPanel extends LitElement {
       .then((res: Action | null) => {
         if (!res) return;
         const slot: Timeslot = { ...this.schedule.entries[this.selectedEntry!].slots[this.selectedSlot!] };
-        let action = { ...res };
-
-        if (action.target) {
-          // adopt an already-configured target where it makes sense:
-          // dynamic targets (areas/floors/labels) apply across domains
-          // since resolution is domain-filtered at runtime; explicit
-          // entity targets only transfer within the same domain
-          const newDomain = computeDomain(action.service);
-          const donor = this.schedule.entries[this.selectedEntry!].slots
-            .map(e => e.actions).flat()
-            .find(a => !isEmptyTarget(a.target)
-              // any explicit entities in the donor target must belong to the
-              // new action's domain (pure area/floor/label targets always
-              // qualify: their resolution is domain-filtered at runtime)
-              && targetEntities(a.target).every(e => computeDomain(e) == newDomain));
-          if (donor) action = { ...action, target: donor.target, target_filter: donor.target_filter };
-        }
+        const slots = this.schedule.entries[this.selectedEntry!].slots;
+        const action = suggestTarget(slots, this.selectedSlot!, res, replaceIdx);
 
         if (replaceIdx !== undefined && replaceIdx < slot.actions.length) {
           this._updateAction(replaceIdx, action);
