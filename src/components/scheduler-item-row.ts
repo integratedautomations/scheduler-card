@@ -1,5 +1,5 @@
-import { CSSResultGroup, LitElement, css, html } from "lit";
-import { customElement, property } from "lit/decorators";
+import { CSSResultGroup, LitElement, PropertyValues, css, html } from "lit";
+import { customElement, property, state } from "lit/decorators";
 import { CardConfig, Schedule } from "../types";
 import { computeActionIcon } from "../data/format/compute_action_icon";
 import { HomeAssistant } from "../lib/types";
@@ -17,6 +17,12 @@ import { EntityScheduleMatch } from "../data/store/subscribe_entity_schedules";
 import { formatEntityMatch } from "../data/format/format_entity_match";
 import { computeScheduleEntities } from "../data/schedule/compute_schedule_entities";
 import { localize } from "../localize/localize";
+import { PressController } from "../lib/press_controller";
+import { pendingSkip } from "../data/schedule/menu_items";
+import { performScheduleAction } from "../data/store/schedule_actions";
+import { formatDayTime } from "../data/format/format_day_time";
+import type { SchedulerActionsMenu } from "./scheduler-actions-menu";
+import './scheduler-actions-menu';
 
 @customElement("scheduler-item-row")
 export class SchedulerItemRow extends LitElement {
@@ -28,7 +34,42 @@ export class SchedulerItemRow extends LitElement {
   /** entity mode only: why this schedule matched the card's entity */
   @property({ attribute: false }) matchedVia?: EntityScheduleMatch;
 
+  @state() private _menuOpen = false;
+
   private _affectedCache?: { schedule: Schedule, registries: any[], count: number };
+
+  private _press = new PressController(() => { this._menuOpen = true; });
+  private _menuFromKeyboard = false;
+
+  constructor() {
+    super();
+    this.addEventListener('pointerdown', (ev: PointerEvent) => {
+      if (this._ignoresPress(ev)) return;
+      this._menuFromKeyboard = false;
+      if (ev.isPrimary) this._press.down(ev.clientX, ev.clientY, ev.button);
+      else this._press.release();
+    });
+    this.addEventListener('pointermove', (ev: PointerEvent) => this._press.move(ev.clientX, ev.clientY));
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(type =>
+      this.addEventListener(type, () => this._press.release()));
+    this.addEventListener('contextmenu', (ev: Event) => {
+      if (this._ignoresPress(ev)) return;
+      ev.preventDefault();
+      this._press.contextMenu();
+    });
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this._closeMenu();
+  }
+
+  protected updated(changedProps: PropertyValues) {
+    // the list reuses rows by position: a menu must not move to another schedule
+    if (changedProps.get('schedule_id') !== undefined) this._closeMenu();
+    else if (changedProps.has('_menuOpen') && this._menuOpen)
+      (this.renderRoot.querySelector('scheduler-actions-menu') as SchedulerActionsMenu | null)?.open();
+  }
 
   render() {
     try {
@@ -54,6 +95,8 @@ export class SchedulerItemRow extends LitElement {
       const hasRemovedEntity = !targetEntities(nextAction.target).every(entity_id => Object.keys(this.hass.states).includes(entity_id));
       if (hasRemovedEntity) icon = 'mdi:help';
 
+      const skipped = pendingSkip(this.schedule);
+
       return html`
       <ha-icon
         icon="${icon}"
@@ -64,11 +107,20 @@ export class SchedulerItemRow extends LitElement {
       <div
         class="info ${disabled ? 'disabled' : ''} ${hasRemovedEntity ? 'defective' : ''}"
         @click=${this._handleItemClick}
+        @keydown=${this._handleKeyDown}
+        tabindex="0"
+        role="button"
       >
         ${this.renderDisplayItem(this.config.display_options?.primary_info || DEFAULT_PRIMARY_INFO_DISPLAY)}
         <div class="secondary">
         ${this.renderDisplayItem(this.config.display_options?.secondary_info || DEFAULT_SECONDARY_INFO_DISPLAY)}
         </div>
+        ${skipped
+          ? html`<div class="skip-pending">
+              <ha-icon icon="mdi:skip-next"></ha-icon>
+              ${localize('ui.panel.actions.skipping', this.hass, '{time}', formatDayTime(skipped, this.hass))}
+            </div>`
+          : ''}
         ${entityMode ? this.renderEntityMatch(affected) : ''}
       </div>
       <div class="state">
@@ -82,7 +134,14 @@ export class SchedulerItemRow extends LitElement {
             ></ha-switch>`
           : ''}
       </div>
-
+      ${this._menuOpen
+          ? html`<scheduler-actions-menu
+              .hass=${this.hass}
+              .schedule=${this.schedule}
+              @scheduleAction=${this._handleScheduleAction}
+              @menu-closed=${this._handleMenuClosed}
+            ></scheduler-actions-menu>`
+          : ''}
     `;
     } catch (e) {
       return html`
@@ -162,13 +221,51 @@ export class SchedulerItemRow extends LitElement {
   }
 
   private _handleItemClick(_ev: Event) {
+    if (!this._press.click()) return;
     const myEvent = new CustomEvent('editClick', { detail: { schedule_id: this.schedule_id } });
     this.dispatchEvent(myEvent);
   }
 
   private _handleIconClick(_ev: Event) {
+    if (!this._press.click()) return;
     const myEvent = new CustomEvent('editClick', { detail: { schedule_id: this.schedule_id } });
     this.dispatchEvent(myEvent);
+  }
+
+  /** the switch and the menu itself keep their own behaviour */
+  private _ignoresPress(ev: Event) {
+    return ev.composedPath().some(el => el instanceof Element
+      && (el.classList.contains('state') || el.localName == 'scheduler-actions-menu'));
+  }
+
+  private _handleKeyDown(ev: KeyboardEvent) {
+    // an open menu handles the keyboard itself
+    if (this._press.menuOpen) return;
+    if (ev.key == 'Enter') {
+      ev.preventDefault();
+      this.dispatchEvent(new CustomEvent('editClick', { detail: { schedule_id: this.schedule_id } }));
+    }
+    else if (ev.key == 'ContextMenu' || (ev.key == 'F10' && ev.shiftKey)) {
+      ev.preventDefault();
+      this._menuFromKeyboard = true;
+      this._press.open();
+    }
+  }
+
+  private _handleScheduleAction(ev: CustomEvent) {
+    const action = ev.detail.action;
+    if (action == 'copy') this.dispatchEvent(new CustomEvent('copyClick'));
+    else performScheduleAction(this, this.hass, this.schedule, action);
+  }
+
+  private _handleMenuClosed() {
+    this._closeMenu();
+    if (this._menuFromKeyboard) (this.renderRoot.querySelector('.info') as HTMLElement | null)?.focus();
+  }
+
+  private _closeMenu() {
+    this._press.reset();
+    this._menuOpen = false;
   }
 
   private _toggleEnableDisable(ev: Event) {
@@ -183,6 +280,28 @@ export class SchedulerItemRow extends LitElement {
         display: flex;
         align-items: center;
         flex-direction: row;
+        position: relative;
+        /* holding a row opens its menu, not the text selection of the browser */
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+      scheduler-actions-menu {
+        position: absolute;
+        inset-inline-start: 56px;
+        bottom: 0;
+      }
+      div.skip-pending {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.875rem;
+        color: var(--secondary-text-color);
+      }
+      .skip-pending ha-icon {
+        flex: none;
+        --mdc-icon-size: 16px;
+        color: inherit;
       }
       .info {
         margin-left: 16px;

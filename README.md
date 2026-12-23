@@ -224,6 +224,19 @@ Since there is not really a way to fix this, it's recommended to use a PC or use
 <img src="https://github.com/nielsfaber/scheduler-card/blob/main/screenshots/timescheme_example.png?raw=true" width="600">
 
 ---
+### Run now, skip next and copy
+
+Hold a schedule in the card (or right-click it on a computer) to open its menu. A tap still opens the editor. With a keyboard, focus the schedule and press the menu key or Shift+F10 (Enter opens the editor). In the editor, the same menu is behind the three-dot button next to the gear.
+
+| Menu item | What it does |
+| --- | --- |
+| Run now | Performs the actions of the active timeslot, or of the next one if none is active. If the conditions are not met, you are asked whether to run it anyway. It does not change the next run, and also works for a schedule that is switched off. |
+| Skip next | Leaves out the next trigger only; the menu shows its day and time. The schedule shows "Skipping ..." until that moment has passed. Skipping a timeslot leaves devices as they are, it does not turn them off. A schedule that runs once moves to the next matching day. |
+| Undo skip | Replaces "Skip next" while a skip is pending. |
+| Copy | Opens the editor with a copy of the schedule, named "... (copy)". Nothing is created until you save. In the editor it copies what is on screen, unsaved changes included. |
+
+"Run now" and "Skip next" need a version of [scheduler-component](https://github.com/nielsfaber/scheduler-component) that supports them, and are hidden otherwise. "Skip next" is also hidden for a schedule that is switched off or completed.
+
 ### Options panel
 The options panel gives you access to additional settings that you can set up for schedules.
 

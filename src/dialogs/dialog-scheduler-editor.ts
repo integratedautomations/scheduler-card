@@ -18,10 +18,13 @@ import { parseTimeBar } from "../data/time/parse_time_bar";
 import { hassLocalize } from "../localize/hassLocalize";
 import { convertSchemeToSingle } from "../data/schedule/convert_scheme_to_single";
 import { isDefined } from "../lib/is_defined";
+import { copySchedule, describeSchedule } from "../data/schedule/copy_schedule";
+import { notify, performScheduleAction } from "../data/store/schedule_actions";
 
 import './scheduler-main-panel';
 import './scheduler-options-panel';
 import './generic-dialog';
+import '../components/scheduler-actions-menu';
 import { defaultSingleTimerConfig, defaultTimeSchemeConfig } from "../const";
 
 export type SchedulerDialogParams = {
@@ -44,6 +47,9 @@ export class DialogSchedulerEditor extends LitElement {
 
   @state() _panel: "main" | "options" = "main";
 
+  /** the schedule as stored, which the actions menu works on */
+  @state() private _saved?: Schedule;
+
   @state() _viewMode: EditorMode = EditorMode.Single;
   set viewMode(mode: EditorMode) {
     this._viewMode = mode;
@@ -62,6 +68,7 @@ export class DialogSchedulerEditor extends LitElement {
   public async showDialog(params: any): Promise<void> {
     this._params = params;
     this.schedule = params.schedule;
+    this._saved = params.editItem ? params.schedule : undefined;
     this._panel = "main";
     this.large = false;
 
@@ -111,6 +118,16 @@ export class DialogSchedulerEditor extends LitElement {
             .path=${mdiCogOutline}
             @click=${() => { this._panel = "options" }}
           ></ha-icon-button>
+          ${this._params.editItem && this._saved
+            ? html`<scheduler-actions-menu
+                slot="actionItems"
+                button
+                .hass=${this.hass}
+                .schedule=${this._saved}
+                @menu-opened=${this._refreshSaved}
+                @scheduleAction=${this._handleScheduleAction}
+              ></scheduler-actions-menu>`
+            : ''}
           `
         : html`
           <ha-icon-button
@@ -169,6 +186,39 @@ export class DialogSchedulerEditor extends LitElement {
           </div>
       </ha-dialog>
     `;
+  }
+
+  /** the editor ignores hass updates, so fetch what the menu shows */
+  private async _refreshSaved() {
+    const schedule_id = this._params?.editItem;
+    if (!schedule_id) return;
+    // render with the current hass, for the schedule's state
+    this.requestUpdate();
+    const item = await fetchScheduleItem(this.hass, schedule_id).catch(() => null);
+    if (!item || this._params?.editItem !== schedule_id) return;
+    this._saved = item;
+    // keep the timing data current, or saving would see it as a change
+    const { timestamps, next_entries, skipped_trigger } = item;
+    this.schedule = { ...this.schedule, timestamps, next_entries, skipped_trigger };
+  }
+
+  private async _handleScheduleAction(ev: CustomEvent) {
+    const action = ev.detail.action;
+    if (action != 'copy') {
+      await performScheduleAction(this, this.hass, this._saved!, action);
+      await this._refreshSaved();
+      return;
+    }
+    // what is on screen, unsaved changes included, becomes a new schedule
+    const copy = copySchedule(
+      this.schedule,
+      describeSchedule(this.schedule, this.hass, this._params!.cardConfig.customize),
+      localize('ui.panel.common.copy_suffix', this.hass)
+    );
+    this._params = { ...this._params!, schedule: copy, editItem: undefined };
+    this.schedule = copy;
+    this._saved = undefined;
+    notify(this, localize('ui.panel.actions.copy_opened', this.hass));
   }
 
   _updateSchedule(ev: CustomEvent) {

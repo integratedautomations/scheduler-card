@@ -53,6 +53,8 @@ export interface Schedule {
   schedule_id?: string;
   next_entries: number[] | [];
   timestamps: string[];
+  /** the trigger left out by scheduler.skip_next */
+  skipped_trigger?: string | null;
   start_date?: string;
   end_date?: string;
   repeat_type: TRepeatType;

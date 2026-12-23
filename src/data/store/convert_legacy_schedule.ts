@@ -45,6 +45,7 @@ export interface LegacySchedule {
   entity_id: string;
   timestamps: string[];
   next_entries: number[];
+  skipped_trigger?: string | null;
   repeat_type: TRepeatType;
   name?: string;
   tags?: string[];

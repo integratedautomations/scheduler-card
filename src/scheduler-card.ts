@@ -14,6 +14,8 @@ import { isIncludedSchedule } from "./data/schedule/is_included_schedule";
 import { sortSchedules } from "./data/schedule/sort_schedules";
 import { fetchScheduleItem } from "./data/store/fetch_item";
 import { fireEvent } from "./lib/fire_event";
+import { copySchedule, describeSchedule } from "./data/schedule/copy_schedule";
+import { notify } from "./data/store/schedule_actions";
 import { hassLocalize } from "./localize/hassLocalize";
 import { loadConfigFromEntityRegistry } from "./data/load_config_from_entity_registry";
 import { isDefined } from "./lib/is_defined";
@@ -263,6 +265,7 @@ export class SchedulerCard extends LitElement {
               .schedule_id=${scheduleItem.schedule_id}
               .schedule=${scheduleItem}
               @editClick=${(ev: Event) => { this._handleEditClick(ev, scheduleItem) }}
+              @copyClick=${() => { this._handleCopyClick(scheduleItem) }}
             >
             </scheduler-item-row>
           `
@@ -293,6 +296,7 @@ export class SchedulerCard extends LitElement {
                   .schedule_id=${scheduleItem.schedule_id}
                   .schedule=${scheduleItem}
               @editClick=${(ev: Event) => { this._handleEditClick(ev, scheduleItem) }}
+              @copyClick=${() => { this._handleCopyClick(scheduleItem) }}
                 >
                 </scheduler-item-row>
               `
@@ -349,6 +353,7 @@ export class SchedulerCard extends LitElement {
               .schedule=${scheduleItem}
               .matchedVia=${this._entityMatches[scheduleItem.schedule_id]}
               @editClick=${(ev: Event) => { this._handleEditClick(ev, scheduleItem) }}
+              @copyClick=${() => { this._handleCopyClick(scheduleItem) }}
             >
             </scheduler-item-row>
           `)}
@@ -447,6 +452,26 @@ export class SchedulerCard extends LitElement {
       dialogImport: () => import('./dialogs/dialog-scheduler-editor'),
       dialogParams: params,
     });
+  }
+
+  private _handleCopyClick(item: Schedule) {
+    const copy = copySchedule(
+      item,
+      describeSchedule(item, this.hass, this._config.customize),
+      localize('ui.panel.common.copy_suffix', this.hass)
+    );
+    // no editItem: nothing is created until the user saves
+    const params: SchedulerDialogParams = {
+      schedule: parseTimeBar(copy, this.hass),
+      cardConfig: this._config
+    };
+
+    fireEvent(this, 'show-dialog', {
+      dialogTag: 'dialog-scheduler-editor',
+      dialogImport: () => import('./dialogs/dialog-scheduler-editor'),
+      dialogParams: params,
+    });
+    notify(this, localize('ui.panel.actions.copy_opened', this.hass));
   }
 
   private _addClick(_ev: Event) {

@@ -128,7 +128,22 @@
       "common": {
         "title": "Scheduler",
         "new_schedule": "New schedule",
-        "default_name": "Schedule #{id}"
+        "default_name": "Schedule #{id}",
+        "copy_suffix": "copy"
+      },
+      "actions": {
+        "menu": "Schedule actions",
+        "run_now": "Run now",
+        "skip_next": "Skip next ({time})",
+        "undo_skip": "Undo skip ({time})",
+        "copy": "Copy",
+        "skipping": "Skipping {time}",
+        "ran": "Schedule run",
+        "skip_undone": "Skip undone",
+        "copy_opened": "Copy opened. It is created when you save it.",
+        "conditions_title": "Conditions not met",
+        "conditions_description": "The conditions of this schedule are not met right now. Run it anyway?",
+        "run_anyway": "Run anyway"
       },
       "overview": {
         "no_entries": "There are no items to show",

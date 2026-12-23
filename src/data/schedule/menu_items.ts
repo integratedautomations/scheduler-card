@@ -1,0 +1,51 @@
+import { Schedule } from "../../types";
+
+export type ScheduleAction = 'run' | 'skip' | 'undo' | 'copy';
+
+export interface ScheduleMenuItem {
+  action: ScheduleAction;
+  icon: string;
+  /** the trigger that gets skipped, or restored */
+  time?: Date;
+}
+
+const futureDate = (value: string | null | undefined, now: Date): Date | undefined => {
+  if (!value) return undefined;
+  const date = new Date(value);
+  return date.valueOf() > now.valueOf() ? date : undefined;
+};
+
+/** the skipped trigger, as long as it is still to come */
+export const pendingSkip = (schedule: Schedule, now = new Date()) =>
+  futureDate(schedule.skipped_trigger, now);
+
+export const nextTrigger = (schedule: Schedule, now = new Date()) =>
+  futureDate(schedule.timestamps?.[schedule.next_entries?.[0] || 0], now);
+
+/**
+ * The entries of a schedule's menu. `services` are those of the scheduler
+ * domain: an older component lacks some of them.
+ */
+export const computeMenuItems = (
+  schedule: Schedule,
+  state: string | undefined,
+  services: object | undefined,
+  now = new Date()
+): ScheduleMenuItem[] => {
+  const available = services || {};
+  const active = state !== undefined && !['off', 'completed', 'unavailable'].includes(state);
+  const items: ScheduleMenuItem[] = [];
+
+  // 'get' arrived together with the timeslot option of run_action
+  if ('get' in available && schedule.entity_id) items.push({ action: 'run', icon: 'mdi:play' });
+
+  if ('skip_next' in available && active) {
+    const skipped = pendingSkip(schedule, now);
+    const next = nextTrigger(schedule, now);
+    if (skipped) items.push({ action: 'undo', icon: 'mdi:undo', time: skipped });
+    else if (next) items.push({ action: 'skip', icon: 'mdi:skip-next', time: next });
+  }
+
+  items.push({ action: 'copy', icon: 'mdi:content-copy' });
+  return items;
+};
