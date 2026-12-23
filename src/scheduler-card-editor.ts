@@ -367,7 +367,7 @@ export class SchedulerCardEditor extends LitElement {
     const value = (ev.target as HTMLInputElement).value;
     const checked = (ev.target as HTMLInputElement).checked;
     let displayOptions = { ...this._config?.display_options };
-    let secondaryInfo = [displayOptions.secondary_info || []].flat();
+    let secondaryInfo = [displayOptions.secondary_info || DEFAULT_SECONDARY_INFO_DISPLAY].flat();
     secondaryInfo = checked ? Array.from(new Set([...secondaryInfo, value])) : secondaryInfo.filter(e => e !== value);
     secondaryInfo.sort((a, b) => {
       const ranking = {
