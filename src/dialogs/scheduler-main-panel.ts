@@ -17,6 +17,7 @@ import { HomeAssistant } from "../lib/types";
 import { localize } from "../localize/localize";
 import { insertTimeslot } from "../data/schedule/insert_timeslot";
 import { removeTimeslot } from "../data/schedule/remove_timeslot";
+import { updateSharedTarget } from "../data/schedule/update_shared_target";
 import { formatFieldDisplay } from "../data/format/format_field_display";
 import { formatActionDisplay } from "../data/format/format_action_display";
 import { computeActionIcon } from "../data/format/compute_action_icon";
@@ -446,16 +447,8 @@ export class SchedulerMainPanel extends LitElement {
     // dynamic targets only ever resolve to entities this card may control
     const filter = targetIsDynamic(target) ? buildTargetFilter(this.config) : undefined;
 
-    // the target at this action position is shared across all slots of the
-    // schedule (scheme-mode slots carry the same action set at each position)
-    this.schedule.entries[this.selectedEntry!].slots.forEach((slot, slotIdx) => {
-      if (idx >= slot.actions.length) return;
-      let action: Action = {
-        ...slot.actions[idx],
-        target: target || {},
-        target_filter: filter
-      };
-      this._updateAction(idx, action, slotIdx);
+    this._updateEntry({
+      slots: updateSharedTarget(this.schedule.entries[this.selectedEntry!].slots, this.selectedSlot!, idx, target, filter)
     });
   }
 

@@ -68,12 +68,13 @@ export const targetEntities = (target?: Target | null): string[] =>
   [(normalizeTarget(target) || {}).entity_id || []].flat();
 
 /** derive the include/exclude patterns to stamp into a schedule from the
- * saving card's configuration (customize keys count as included, matching
- * entityIncludedByConfig); returns undefined when the config imposes no
- * restriction, so unrestricted schedules carry no filter */
+ * saving card's configuration, matching entityIncludedByConfig: customize
+ * keys extend a configured `include`, but don't restrict anything without
+ * one, since everything is included then. Returns undefined when the config
+ * imposes no restriction, so unrestricted schedules carry no filter */
 export const buildTargetFilter = (config?: { include?: string[], exclude?: string[], customize?: Record<string, any> }): TargetFilter | undefined => {
   if (!config) return undefined;
-  const include = [...(config.include || []), ...Object.keys(config.customize || {})];
+  const include = config.include ? [...config.include, ...Object.keys(config.customize || {})] : [];
   const exclude = [...(config.exclude || [])];
   if (!include.length && !exclude.length) return undefined;
   let filter: TargetFilter = {};
